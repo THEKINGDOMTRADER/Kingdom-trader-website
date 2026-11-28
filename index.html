@@ -1691,64 +1691,6 @@
     <div class="inv-sec" id="ivMine"><h3>My plans</h3><div id="ivRemind"></div><div id="ivPortfolio"></div><div id="ivWithdrawals"></div></div>
     <div class="inv-sec" id="ivStmts"><h3>Statements</h3><div id="ivStatements"></div></div>
 
-    <div class="inv-sec" id="ivAdminWrap" hidden>
-      <h3>Admin view <span class="adm-tag">only you can see this</span></h3>
-      <div id="ivAdminRemind"></div>
-
-      <div class="adm-block">
-        <h4>Waiting for confirmation</h4>
-        <p class="note">Confirm a contribution once you have received the payment. Members with a confirmed contribution join the cohort.</p>
-        <div id="ivPending"></div>
-      </div>
-
-      <div class="adm-block">
-        <h4>Targets for new joiners</h4>
-        <p class="note">Changing a target updates what customers see on the plan cards. Members who already joined keep the target they saw when they joined.</p>
-        <div class="adm-grid" id="ivTargets"></div>
-      </div>
-
-      <div class="adm-block">
-        <h4>Cohorts</h4>
-        <p class="note">Each cohort is a plan and the day people joined it (open enrolment). Everyone in it starts the next day and matures on the same day. Older weekly cohorts still show as before.</p>
-        <div class="scroll-x"><table class="inv-table" id="ivCohortTable"></table></div>
-      </div>
-
-      <div class="adm-block" id="ivCalc">
-        <h4>Calculator</h4>
-        <p class="note">Pick a cohort, enter the total you hold after trading, and the payout is split in proportion to each member's contribution.</p>
-        <div id="ivCalcList" class="calc-list"></div>
-        <div id="ivCalcBody" hidden></div>
-      </div>
-
-      <div class="adm-block">
-        <h4>Add a member manually</h4>
-        <p class="note">For members who paid you directly. They are added to the current enrolment cohort as confirmed.</p>
-        <div class="adm-grid">
-          <div class="inv-field"><input type="text" id="ivMName" placeholder="Member name" aria-label="Member name"></div>
-          <div class="inv-field"><select id="ivMPlan" aria-label="Plan"><option value="w2">2-week plan</option><option value="m1">1-month plan</option><option value="m3">3-month plan</option><option value="m6">6-month plan</option></select></div>
-          <div class="inv-field"><input type="number" id="ivMAmt" placeholder="Amount in USD" aria-label="Amount"><button type="button" class="btn btn-gold btn-sm" id="ivAddMember">Add</button></div>
-        </div>
-      </div>
-
-      <div class="adm-block" id="ivAdminWallet" hidden>
-        <h4>Wallet requests</h4>
-        <p class="note">Deposits, withdrawals and bot payments from wallets that are waiting for you. Confirm a deposit once the money has arrived, and release a withdrawal once you have sent it. Once your gateway is live, it does this automatically.</p>
-        <div id="ivAdminWalletList"></div>
-      </div>
-
-      <div class="adm-block">
-        <h4>Testing tools</h4>
-        <label class="agree"><input type="checkbox" id="ivTestOpen"> Ignore the Sunday–Tuesday enrolment window (for testing)</label>
-        <p class="note" style="margin-top:10px;">Demo clock (only changes what you see) — jump ahead to test maturity, settlement and reminders:</p>
-        <div class="chips" id="ivSkip">
-          <button type="button" class="chip" data-skip="1">+1 day</button>
-          <button type="button" class="chip" data-skip="7">+7 days</button>
-          <button type="button" class="chip" data-skip="30">+30 days</button>
-          <button type="button" class="chip" data-skip="0">Back to real time</button>
-        </div>
-      </div>
-    </div>
-
     <div class="risk-panel">
       <figure class="media-card tall"><img src="invest-decide.jpg" alt="A phone and tablet on a desk with the words: to invest or to sell?" loading="lazy" width="900" height="1348"></figure>
       <div>
@@ -3434,7 +3376,7 @@ import { getFirestore, collection, addDoc, doc, updateDoc, setDoc, deleteDoc, qu
   function fmtD(ts){ return new Date(ts).toLocaleDateString('en-GB',{timeZone:'Africa/Kampala',weekday:'short',day:'numeric',month:'short'}); }
   function fmtDY(ts){ return new Date(ts).toLocaleDateString('en-GB',{timeZone:'Africa/Kampala',day:'numeric',month:'short',year:'numeric'}); }
   function fmtT(ts){ return new Date(ts).toLocaleTimeString('en-GB',{timeZone:'Africa/Kampala',hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
-  function ref(x){ return String(x.id).slice(0,6).toUpperCase(); }
+  function ref(x){ return x.invId||String(x.id).slice(0,6).toUpperCase(); }
   function tgt(pk){ return S.targets[pk]!=null?S.targets[pk]:plan(pk).target; }
   function who(){ return {uid:S.user.uid,name:S.user.displayName||(S.user.email||'').split('@')[0],email:S.user.email||''}; }
   function fail(e){ console.error(e); alert('Could not save: '+(e&&e.code==='permission-denied'?'permission denied. Please check the Firebase rules.':(e&&e.message)||'try again.')); }
@@ -3536,7 +3478,7 @@ import { getFirestore, collection, addDoc, doc, updateDoc, setDoc, deleteDoc, qu
       else if(x.status==='settled'){ badge='<span class="out ok">Ready</span>'; act='<button type="button" class="btn btn-gold btn-sm" data-payout="'+x.id+'">Withdraw / reinvest</button>'; clock=money(x.payout)+' available'; }
       else if(x.status==='closed'){ badge='<span class="out '+(x.out||'mid')+'">Completed</span>'; clock=x.payout>0?money(x.payout)+' paid into your wallet':'Completed'; if(x.payout>0) act='<button type="button" class="btn btn-gold btn-sm" data-payout="'+x.id+'">Reinvest</button>'; }
       else return;
-      rows+='<tr><td>'+p.name+(x.source==='reinvest'?' <small>(reinvested)</small>':'')+'<br><small>Joined '+fmtD(c.winStart)+'</small></td><td class="num">'+money(x.amount)+'</td><td class="num">'+money(x.amount*(1+x.t))+'</td><td>'+badge+'<br><small>'+clock+'</small></td><td>'+act+'</td></tr>'; });
+      rows+='<tr><td>'+p.name+(x.source==='reinvest'?' <small>(reinvested)</small>':'')+'<br><small>Joined '+fmtD(c.winStart)+'</small>'+(x.invId?'<br><small>ID '+esc(x.invId)+'</small>':'')+'</td><td class="num">'+money(x.amount)+'</td><td class="num">'+money(x.amount*(1+x.t))+'</td><td>'+badge+'<br><small>'+clock+'</small></td><td>'+act+'</td></tr>'; });
     var msg=S.user?'No plans yet. Choose a plan above to get started.':'Log in to see your plans.';
     el('ivPortfolio').innerHTML='<div class="scroll-x">'+(rows?'<table class="inv-table"><thead><tr><th>Plan</th><th class="num">Amount</th><th class="num">Target amount</th><th>Status</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="empty">'+msg+'</div>')+'</div>';
     var w=myWds().slice().sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);}).map(function(x){ return '<tr><td>'+fmtDY(x.createdAt||Date.now())+'</td><td class="num">'+money(x.amount)+'</td><td>'+(x.status==='released'?'<span class="out ok">Released</span>':'<span class="out mid">Requested</span>')+'</td></tr>'; }).join('');
@@ -3554,7 +3496,7 @@ import { getFirestore, collection, addDoc, doc, updateDoc, setDoc, deleteDoc, qu
   /* admin side */
   var tgtKey='';
   function renderAdmin(){
-    var wrap=el('ivAdminWrap'); wrap.hidden=!S.isAdmin; if(!S.isAdmin) return;
+    var wrap=el('ivAdminWrap'); if(!wrap||!S.isAdmin) return;
     remindAdmin(); el('ivTestOpen').checked=!!S.testOpen;
     var k=JSON.stringify(S.targets); if(k!==tgtKey||!el('ivTargets').children.length){ tgtKey=k; el('ivTargets').innerHTML=PLANS.map(function(p){ return '<div class="inv-field"><span class="lbl">'+p.name+'</span><input type="number" step="0.5" value="'+(Math.round(tgt(p.key)*1000)/10)+'" data-tgt="'+p.key+'" aria-label="Target for '+p.name+'"><button type="button" class="btn btn-ghost btn-sm" data-settarget="'+p.key+'">Save %</button></div>'; }).join(''); }
     var pend=S.all.filter(function(x){return x.status==='pending';});
@@ -3592,7 +3534,7 @@ import { getFirestore, collection, addDoc, doc, updateDoc, setDoc, deleteDoc, qu
     var mine=S.isAdmin?S.all.filter(function(x){return x.uid===S.user.uid;}):S.mine, led=window.ktWallet.entries(), todo=[];
     mine.forEach(function(x){ if(cmode(x)!=='demo'||x.mode!=='demo') return;
       if(x.status==='pending'&&x.fundedBy==='wallet'&&!autoTried['c'+x.id]) todo.push(['c',x]);
-      else if(x.status==='active'&&x.maturesAt&&Date.now()>=x.maturesAt&&!autoTried['s'+x.id]) todo.push(['s',x]); });
+      else if(x.status==='active'&&x.plan&&Date.now()>=dates(x.plan,x.winStart,x.open).maturesAt&&!autoTried['s'+x.id]) todo.push(['s',x]); });
     if(!todo.length) return; autoBusy=true;
     for(var i=0;i<todo.length;i++){ var k=todo[i][0], x=todo[i][1]; autoTried[k+x.id]=true;
       try{ var b=writeBatch(db), nowT=Date.now();
@@ -3724,7 +3666,7 @@ import { getFirestore, collection, addDoc, doc, updateDoc, setDoc, deleteDoc, qu
     if(S.isAdmin) PLANS.forEach(function(p){ if(t[p.key]==null) setDoc(doc(db,'planSettings',p.key),{target:p.target,updatedAt:Date.now()}).catch(function(){}); });
     renderAll(); },function(){ S.targetsLoaded=true; renderAll(); });
   onAuthStateChanged(auth,function(user){
-    stop(); S.user=user; S.isAdmin=!!(user&&user.email===ADMIN_EMAIL); S.mine=[];S.all=[];S.wds=[];S.allWds=[];
+    stop(); S.user=user; S.isAdmin=false; /* admin tools now live on the separate admin site */ S.mine=[];S.all=[];S.wds=[];S.allWds=[];
     if(user){
       unsubs.push(onSnapshot(doc(db,'users',user.uid),function(s2){ var d=s2.exists()?s2.data():null; if(d&&d.country){ window.__ktSavedCountry=d.country; if(window.ktSetCountry) window.ktSetCountry(d.country,true); } },function(){}));
       if(S.isAdmin){
@@ -4210,7 +4152,7 @@ import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot
   function snap(s){ var a=[]; s.forEach(function(d){ var o=d.data(); o.id=d.id; a.push(o); }); return a; }
   onAuthStateChanged(auth,function(user){
     if(unsub){ try{unsub();}catch(e){} unsub=null; }
-    S.user=user; S.isAdmin=!!(user&&user.email===ADMIN_EMAIL); S.entries=[];
+    S.user=user; S.isAdmin=false; /* admin tools now live on the separate admin site */ S.entries=[];
     if(user){ var src=S.isAdmin?collection(db,'ledger'):query(collection(db,'ledger'),where('uid','==',user.uid)); unsub=onSnapshot(src,function(s){ S.entries=snap(s); render(); S.entries.forEach(function(x){ if(S.user&&x.uid===S.user.uid&&x.type==='withdrawal'&&x.status==='processing'&&x.payoutRef&&!polled[x.id]){ polled[x.id]=1; pollWithdraw(x.id,null); } }); },function(e){ console.error(e); }); }
     render();
   });
