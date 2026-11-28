@@ -360,7 +360,8 @@
   .kt-tier-card{position:relative;flex:0 0 min(300px,80%);scroll-snap-align:start;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,rgba(198,161,83,.07),rgba(12,18,28,0) 38%),var(--bg);padding:14px;display:flex;flex-direction:column;cursor:default;box-shadow:0 6px 22px rgba(0,0,0,.28);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;}
   .kt-tier-card:hover{transform:translateY(-4px);border-color:var(--gold);box-shadow:0 12px 30px rgba(198,161,83,.16);}
   .kt-tier-card.top{border-color:var(--gold);box-shadow:0 8px 28px rgba(198,161,83,.18);}
-  .kt-tier-card .bot-media{margin:0 0 14px;border-radius:12px;}
+  .kt-tier-card .bot-media{margin:0 0 14px;border-radius:12px;aspect-ratio:1/1;background:#050506;}
+  .kt-tier-card .bot-media img{object-fit:contain;}
   .kt-top{position:absolute;right:8px;top:8px;z-index:1;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:999px;background:var(--gold);color:#0C121C;font-weight:700;}
   .kt-tier-name small{display:block;font-family:'JetBrains Mono',monospace;font-size:10px;text-transform:uppercase;color:var(--text-dim);letter-spacing:.08em;}
   .kt-tier-name b{display:block;font-size:22px;line-height:1.2;color:var(--gold);margin-top:2px;}
@@ -2201,15 +2202,14 @@
       return `<div class="kt-tier-card${isTop ? ' top' : ''}">
           <div class="bot-media"><span class="bot-media-ph">${ini}</span>${timg}<span class="cat-badge">${d.category || 'PC'}</span>${isTop ? '<span class="kt-top">Top tier</span>' : ''}</div>
           <div class="kt-tier-name"><small>${name}</small><b>${t.name}</b></div>
-          <div class="kt-prices"><div><small>Buy once</small><b>$${t.buyPrice}</b></div><div><small>Rent</small><div class="kt-rentlist"><div><span>14 days</span><b>$${window.ktRentFor(t, 14)}</b></div><div><span>1 month</span><b>$${window.ktRentFor(t, 30)}</b></div><div><span>1 year</span><b>$${window.ktRentFor(t, 365)}</b></div></div></div></div>
+          <div class="kt-prices"><div><small>Rent</small><div class="kt-rentlist"><div><span>14 days</span><b>$${window.ktRentFor(t, 14)}</b></div><div><span>1 month</span><b>$${window.ktRentFor(t, 30)}</b></div><div><span>1 year</span><b>$${window.ktRentFor(t, 365)}</b></div></div></div></div>
           <ul class="kt-perks">
             <li>Up to ${acc} MT5 account${acc > 1 ? 's' : ''}</li>
             ${t.instruments ? `<li>${t.instruments} instruments</li>` : ''}
             <li class="${t.vps ? '' : 'no'}">VPS ${t.vps ? 'included' : 'not included'}</li>
           </ul>
           <div class="bot-actions">
-            <button type="button" class="bot-buy-btn" data-action="rent" data-tier="${key}">Rent</button>
-            <button type="button" class="bot-buy-btn primary" data-action="buy" data-tier="${key}">Buy</button>
+            <button type="button" class="bot-buy-btn primary" data-action="rent" data-tier="${key}">Rent this tier</button>
           </div>
         </div>`;
     }).join('');
