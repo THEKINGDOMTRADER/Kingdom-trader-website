@@ -1226,6 +1226,7 @@
       <div class="nm-sub" hidden><a href="#start">1 · Strategy automation</a><a href="#start-bots">2 · Buy or rent a bot</a><a href="#start-invest">3 · Trade for me</a></div></div>
     <div class="nm-group" data-pages="bots"><button type="button" class="nm-head" aria-expanded="false">Bot catalog <i>▾</i></button>
       <div class="nm-sub" hidden><a href="#bots">All bots</a><a href="#bots-mt5">MT5 bots</a><a href="#bots-tv">TradingView bots</a></div></div>
+    <a href="#bots" class="nm-link" id="nmOffers" style="display:none">Offers <b id="nmOffN" style="background:#E5484D;color:#fff;border-radius:99px;padding:1px 7px;font-size:11px;margin-left:6px"></b></a>
     <a href="#build" class="nm-link">Build a bot</a>
     <div class="nm-group" data-pages="invest"><button type="button" class="nm-head" aria-expanded="false">Invest <i>▾</i></button>
       <div class="nm-sub" hidden><a href="#invest">Overview</a><a href="#invest-plans">Plans</a><a href="#invest-mine">My plans</a><a href="#invest-statements">Statements</a></div></div>
@@ -4440,8 +4441,9 @@ const obs=new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(mark,150)});o
 onSnapshot(collection(db,'offers'),s=>{
   L=s.docs.map(d=>d.data()).filter(o=>o.active!==false&&o.tiers&&o.tiers.length).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   box.innerHTML=L.map(o=>'<div class="kt-off"><h3>'+esc(o.title)+'<span class="sv">'+esc(o.pct)+'% OFF</span></h3><small>'+esc(o.product)+' · special rent prices while the offer lasts</small>'+o.tiers.map(t=>'<div class="tr"><b>'+esc(t.name)+'</b><span><s>'+m(t.orig.m)+'</s><b>'+m(t.now.m)+'</b> / month</span><button type="button" class="btn btn-gold" data-p="'+esc(o.product)+'" data-t="'+esc(t.key)+'">Rent this tier</button></div>').join('')+'</div>').join('');
-mark()},()=>{});
+mark();const nl=document.getElementById('nmOffers');if(nl){nl.style.display=L.length?'':'none';document.getElementById('nmOffN').textContent=L.length}},()=>{});
 
+const nmo=document.getElementById('nmOffers');if(nmo)nmo.addEventListener('click',()=>setTimeout(()=>box.scrollIntoView({behavior:'smooth',block:'start'}),350));
 /* three-card tier showcase (no prices) */
 const sc=document.getElementById('tierShowcase');let st2;
 function showcase(){const P=window.__ktProducts||{};let best=null;
