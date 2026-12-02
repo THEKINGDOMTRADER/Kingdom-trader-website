@@ -1378,6 +1378,7 @@
       <select id="catSort" aria-label="Sort bots"><option value="">Sort: Featured</option><option value="plh">Price: low to high</option><option value="phl">Price: high to low</option><option value="az">Name: A to Z</option></select>
     </div>
     <div class="bots-scroll-box">
+    <div id="offersStrip"></div>
     <div id="botsContainer">
       <div class="platform-section">
         <h3 class="platform-section-title">MT5</h3>
@@ -1579,7 +1580,7 @@
           <input type="email" id="reg-email" required placeholder="you@example.com">
         </div>
         <div class="form-group form-group-full">
-          <label for="reg-country">Your country</label>
+          <label for="reg-country">Your country and code</label>
           <select id="reg-country" required></select>
           <span class="form-helper-note" style="margin:4px 0 0;padding:0;border:none;">Used to show market sessions in your time. All prices are in US dollars.</span>
         </div>
@@ -1734,7 +1735,7 @@
       <a href="#contact">Contact &amp; support</a>
       <a href="#legal">Legal &amp; risk</a>
     </div>
-    <div class="foot-contact" style="flex-basis:100%;align-items:center;"><label class="foot-region">Region <select id="footRegion" class="mini-select" aria-label="Your region and currency"></select></label>
+    <div class="foot-contact" style="flex-basis:100%;align-items:center;">
       <a href="https://wa.me/256774077467" target="_blank" rel="noopener">WhatsApp</a>
       <a href="https://t.me/the_kingdom_trader" target="_blank" rel="noopener">Telegram</a>
       <a href="mailto:thekingdomtrader7@gmail.com">Email</a>
@@ -1916,10 +1917,7 @@
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
   const db = getFirestore(app);
-  // Public exchange rate for approximate UGX prices (needs read access to settings/exchangeRate in Firestore rules)
-  getDoc(doc(db, 'settings', 'exchangeRate')).then(function(snap){
-    if (snap.exists() && Number(snap.data().usdToUgx) > 0) { window.KT_RATE = Number(snap.data().usdToUgx); if (window.ktAddUgx) window.ktAddUgx(); }
-  }).catch(function(){});
+
 
   // ---- Push notifications (Firebase Cloud Messaging) ----
   // Replace this with YOUR OWN key from: Firebase Console -> Project settings
@@ -2007,7 +2005,7 @@
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(cred.user, { displayName: name });
-      try { const cc = document.getElementById('reg-country').value; if (window.ktSetCountry) window.ktSetCountry(cc, true); await setDoc(doc(db, 'users', cred.user.uid), { country: cc, name: name, email: email, createdAt: Date.now() }, { merge: true }); window.__ktSavedCountry = cc; } catch (_) {}
+      try { const cc = document.getElementById('reg-country').value; if (window.ktSetCountry) window.ktSetCountry(cc, true); await setDoc(doc(db, 'users', cred.user.uid), { country: cc, dialCode: (window.ktDial ? window.ktDial(cc) : ''), name: name, email: email, createdAt: Date.now() }, { merge: true }); window.__ktSavedCountry = cc; } catch (_) {}
     } catch (err) {
       errBox.textContent = friendlyAuthError(err);
       btn.disabled = false;
@@ -2141,10 +2139,11 @@
       const pic = t.imageUrl || d.imageUrl || '';
       const ini = String(t.name).split(/[^A-Za-z0-9]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'KT';
       const timg = pic ? `<img src="${esc2(pic)}" alt="${esc2(name)} ${esc2(t.name)}" loading="lazy" onerror="this.remove()">` : '';
-      return `<div class="kt-tier-card${isTop ? ' top' : ''}">
+      return `<div class="kt-tier-card${isTop ? ' top' : ''}" data-tier-key="${key}">
           <div class="bot-media"><span class="bot-media-ph">${ini}</span>${timg}<span class="cat-badge">${d.category || 'PC'}</span>${isTop ? '<span class="kt-top">Top tier</span>' : ''}</div>
           <div class="kt-tier-name"><small>${name}</small><b>${t.name}</b></div>
-          <div class="kt-prices"><div><small>Rent</small><div class="kt-rentlist"><div><span>14 days</span><b>$${window.ktRentFor(t, 14)}</b></div><div><span>1 month</span><b>$${window.ktRentFor(t, 30)}</b></div><div><span>1 year</span><b>$${window.ktRentFor(t, 365)}</b></div></div></div></div>
+          <div class="kt-bigprice"><span class="kt-was"></span><b>$${window.ktRentFor(t, 30)}</b><small>/ month</small></div>
+          <div class="kt-prices"><div><div class="kt-rentlist"><div><span>14 days</span><b>$${window.ktRentFor(t, 14)}</b></div><div><span>1 year</span><b>$${window.ktRentFor(t, 365)}</b></div></div>${(12 * window.ktRentFor(t, 30) - window.ktRentFor(t, 365)) > 0 ? `<div class="kt-save">Save $${Math.round(12 * window.ktRentFor(t, 30) - window.ktRentFor(t, 365))} a year vs paying monthly</div>` : ''}</div></div>
           <ul class="kt-perks">
             <li>Up to ${acc} MT5 account${acc > 1 ? 's' : ''}</li>
             ${t.instruments ? `<li>${t.instruments} instruments</li>` : ''}
@@ -2157,7 +2156,7 @@
     }).join('');
     card.innerHTML = `
       <div class="kt-head">
-        <div><h4>${name}</h4><p class="kt-sub">${tierList.length} tier${tierList.length > 1 ? 's' : ''} · swipe to compare →</p></div>
+        <div><h4>${name}</h4><p class="kt-sub">${tierList.length} tier${tierList.length > 1 ? 's' : ''} · <span class="kt-swipe">swipe to compare →</span><span class="kt-scroll">scroll down to compare</span></p></div>
         ${d.pair ? `<span class="bot-tag tag-buy">${d.pair}</span>` : ''}
       </div>
       <div class="platform-badges-row">${platformBadges}</div>
@@ -3914,46 +3913,25 @@ import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/f
 /* Region, currency and transactions */
 (function(){
   var COUNTRIES=[
-    {c:'UG',n:'Uganda',cur:'UGX',tz:'Africa/Kampala'},{c:'KE',n:'Kenya',cur:'KES',tz:'Africa/Nairobi'},{c:'TZ',n:'Tanzania',cur:'TZS',tz:'Africa/Dar_es_Salaam'},
-    {c:'RW',n:'Rwanda',cur:'RWF',tz:'Africa/Kigali'},{c:'NG',n:'Nigeria',cur:'NGN',tz:'Africa/Lagos'},{c:'GH',n:'Ghana',cur:'GHS',tz:'Africa/Accra'},
-    {c:'ZA',n:'South Africa',cur:'ZAR',tz:'Africa/Johannesburg'},{c:'ZM',n:'Zambia',cur:'ZMW',tz:'Africa/Lusaka'},{c:'ET',n:'Ethiopia',cur:'ETB',tz:'Africa/Addis_Ababa'},
-    {c:'BW',n:'Botswana',cur:'BWP',tz:'Africa/Gaborone'},{c:'EG',n:'Egypt',cur:'EGP',tz:'Africa/Cairo'},{c:'GB',n:'United Kingdom',cur:'GBP',tz:'Europe/London'},
-    {c:'EU',n:'Europe (euro)',cur:'EUR',tz:'Europe/Paris'},{c:'US',n:'United States',cur:'USD',tz:'America/New_York'},{c:'AE',n:'United Arab Emirates',cur:'AED',tz:'Asia/Dubai'},
-    {c:'IN',n:'India',cur:'INR',tz:'Asia/Kolkata'},{c:'XX',n:'Other (US dollars)',cur:'USD',tz:''}
+    {c:'AF',n:"Afghanistan",d:'93',tz:''},{c:'AL',n:"Albania",d:'355',tz:''},{c:'DZ',n:"Algeria",d:'213',tz:''},{c:'AO',n:"Angola",d:'244',tz:''},{c:'AR',n:"Argentina",d:'54',tz:''},{c:'AM',n:"Armenia",d:'374',tz:''},{c:'AU',n:"Australia",d:'61',tz:''},{c:'AT',n:"Austria",d:'43',tz:''},{c:'AZ',n:"Azerbaijan",d:'994',tz:''},{c:'BH',n:"Bahrain",d:'973',tz:''},{c:'BD',n:"Bangladesh",d:'880',tz:''},{c:'BY',n:"Belarus",d:'375',tz:''},{c:'BE',n:"Belgium",d:'32',tz:''},{c:'BJ',n:"Benin",d:'229',tz:''},{c:'BO',n:"Bolivia",d:'591',tz:''},{c:'BA',n:"Bosnia and Herzegovina",d:'387',tz:''},{c:'BW',n:"Botswana",d:'267',tz:'Africa/Gaborone'},{c:'BR',n:"Brazil",d:'55',tz:''},{c:'BG',n:"Bulgaria",d:'359',tz:''},{c:'BF',n:"Burkina Faso",d:'226',tz:''},{c:'BI',n:"Burundi",d:'257',tz:''},{c:'KH',n:"Cambodia",d:'855',tz:''},{c:'CM',n:"Cameroon",d:'237',tz:''},{c:'CA',n:"Canada",d:'1',tz:''},{c:'CL',n:"Chile",d:'56',tz:''},{c:'CN',n:"China",d:'86',tz:''},{c:'CO',n:"Colombia",d:'57',tz:''},{c:'CG',n:"Congo",d:'242',tz:''},{c:'CD',n:"Congo (DR)",d:'243',tz:''},{c:'HR',n:"Croatia",d:'385',tz:''},{c:'CY',n:"Cyprus",d:'357',tz:''},{c:'CZ',n:"Czechia",d:'420',tz:''},{c:'CI',n:"Côte d'Ivoire",d:'225',tz:''},{c:'DK',n:"Denmark",d:'45',tz:''},{c:'DJ',n:"Djibouti",d:'253',tz:''},{c:'DO',n:"Dominican Republic",d:'1',tz:''},{c:'EC',n:"Ecuador",d:'593',tz:''},{c:'EG',n:"Egypt",d:'20',tz:'Africa/Cairo'},{c:'ER',n:"Eritrea",d:'291',tz:''},{c:'EE',n:"Estonia",d:'372',tz:''},{c:'ET',n:"Ethiopia",d:'251',tz:'Africa/Addis_Ababa'},{c:'FI',n:"Finland",d:'358',tz:''},{c:'FR',n:"France",d:'33',tz:''},{c:'GA',n:"Gabon",d:'241',tz:''},{c:'GM',n:"Gambia",d:'220',tz:''},{c:'GE',n:"Georgia",d:'995',tz:''},{c:'DE',n:"Germany",d:'49',tz:''},{c:'GH',n:"Ghana",d:'233',tz:'Africa/Accra'},{c:'GR',n:"Greece",d:'30',tz:''},{c:'GN',n:"Guinea",d:'224',tz:''},{c:'HK',n:"Hong Kong",d:'852',tz:''},{c:'HU',n:"Hungary",d:'36',tz:''},{c:'IS',n:"Iceland",d:'354',tz:''},{c:'IN',n:"India",d:'91',tz:'Asia/Kolkata'},{c:'ID',n:"Indonesia",d:'62',tz:''},{c:'IR',n:"Iran",d:'98',tz:''},{c:'IQ',n:"Iraq",d:'964',tz:''},{c:'IE',n:"Ireland",d:'353',tz:''},{c:'IL',n:"Israel",d:'972',tz:''},{c:'IT',n:"Italy",d:'39',tz:''},{c:'JM',n:"Jamaica",d:'1',tz:''},{c:'JP',n:"Japan",d:'81',tz:''},{c:'JO',n:"Jordan",d:'962',tz:''},{c:'KZ',n:"Kazakhstan",d:'7',tz:''},{c:'KE',n:"Kenya",d:'254',tz:'Africa/Nairobi'},{c:'KW',n:"Kuwait",d:'965',tz:''},{c:'LV',n:"Latvia",d:'371',tz:''},{c:'LB',n:"Lebanon",d:'961',tz:''},{c:'LS',n:"Lesotho",d:'266',tz:''},{c:'LR',n:"Liberia",d:'231',tz:''},{c:'LY',n:"Libya",d:'218',tz:''},{c:'LT',n:"Lithuania",d:'370',tz:''},{c:'LU',n:"Luxembourg",d:'352',tz:''},{c:'MG',n:"Madagascar",d:'261',tz:''},{c:'MW',n:"Malawi",d:'265',tz:''},{c:'MY',n:"Malaysia",d:'60',tz:''},{c:'ML',n:"Mali",d:'223',tz:''},{c:'MT',n:"Malta",d:'356',tz:''},{c:'MU',n:"Mauritius",d:'230',tz:''},{c:'MX',n:"Mexico",d:'52',tz:''},{c:'MA',n:"Morocco",d:'212',tz:''},{c:'MZ',n:"Mozambique",d:'258',tz:''},{c:'MM',n:"Myanmar",d:'95',tz:''},{c:'NA',n:"Namibia",d:'264',tz:''},{c:'NP',n:"Nepal",d:'977',tz:''},{c:'NL',n:"Netherlands",d:'31',tz:''},{c:'NZ',n:"New Zealand",d:'64',tz:''},{c:'NE',n:"Niger",d:'227',tz:''},{c:'NG',n:"Nigeria",d:'234',tz:'Africa/Lagos'},{c:'NO',n:"Norway",d:'47',tz:''},{c:'OM',n:"Oman",d:'968',tz:''},{c:'PK',n:"Pakistan",d:'92',tz:''},{c:'PS',n:"Palestine",d:'970',tz:''},{c:'PA',n:"Panama",d:'507',tz:''},{c:'PE',n:"Peru",d:'51',tz:''},{c:'PH',n:"Philippines",d:'63',tz:''},{c:'PL',n:"Poland",d:'48',tz:''},{c:'PT',n:"Portugal",d:'351',tz:''},{c:'QA',n:"Qatar",d:'974',tz:''},{c:'RO',n:"Romania",d:'40',tz:''},{c:'RU',n:"Russia",d:'7',tz:''},{c:'RW',n:"Rwanda",d:'250',tz:'Africa/Kigali'},{c:'SA',n:"Saudi Arabia",d:'966',tz:''},{c:'SN',n:"Senegal",d:'221',tz:''},{c:'RS',n:"Serbia",d:'381',tz:''},{c:'SL',n:"Sierra Leone",d:'232',tz:''},{c:'SG',n:"Singapore",d:'65',tz:''},{c:'SK',n:"Slovakia",d:'421',tz:''},{c:'SI',n:"Slovenia",d:'386',tz:''},{c:'SO',n:"Somalia",d:'252',tz:''},{c:'ZA',n:"South Africa",d:'27',tz:'Africa/Johannesburg'},{c:'KR',n:"South Korea",d:'82',tz:''},{c:'SS',n:"South Sudan",d:'211',tz:''},{c:'ES',n:"Spain",d:'34',tz:''},{c:'LK',n:"Sri Lanka",d:'94',tz:''},{c:'SD',n:"Sudan",d:'249',tz:''},{c:'SE',n:"Sweden",d:'46',tz:''},{c:'CH',n:"Switzerland",d:'41',tz:''},{c:'TW',n:"Taiwan",d:'886',tz:''},{c:'TZ',n:"Tanzania",d:'255',tz:'Africa/Dar_es_Salaam'},{c:'TH',n:"Thailand",d:'66',tz:''},{c:'TG',n:"Togo",d:'228',tz:''},{c:'TN',n:"Tunisia",d:'216',tz:''},{c:'TR',n:"Türkiye",d:'90',tz:''},{c:'UG',n:"Uganda",d:'256',tz:'Africa/Kampala'},{c:'UA',n:"Ukraine",d:'380',tz:''},{c:'AE',n:"United Arab Emirates",d:'971',tz:'Asia/Dubai'},{c:'GB',n:"United Kingdom",d:'44',tz:'Europe/London'},{c:'US',n:"United States",d:'1',tz:'America/New_York'},{c:'UY',n:"Uruguay",d:'598',tz:''},{c:'UZ',n:"Uzbekistan",d:'998',tz:''},{c:'VE',n:"Venezuela",d:'58',tz:''},{c:'VN',n:"Vietnam",d:'84',tz:''},{c:'YE',n:"Yemen",d:'967',tz:''},{c:'ZM',n:"Zambia",d:'260',tz:'Africa/Lusaka'},{c:'ZW',n:"Zimbabwe",d:'263',tz:''}
   ];
   var TZMAP={'Africa/Kampala':'UG','Africa/Nairobi':'KE','Africa/Dar_es_Salaam':'TZ','Africa/Kigali':'RW','Africa/Lagos':'NG','Africa/Accra':'GH','Africa/Johannesburg':'ZA','Africa/Lusaka':'ZM','Africa/Addis_Ababa':'ET','Africa/Gaborone':'BW','Africa/Cairo':'EG','Europe/London':'GB','Asia/Dubai':'AE','Asia/Kolkata':'IN','Asia/Calcutta':'IN'};
   function find(c){ return COUNTRIES.filter(function(x){return x.c===c;})[0]; }
+  window.ktDial=function(c){ var x=find(c); return x?'+'+x.d:''; };
   var browserTz=''; try{ browserTz=Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(e){}
   var saved=null; try{ saved=localStorage.getItem('kt_country'); }catch(e){}
   var cur=find(saved)||find(TZMAP[browserTz])||find('UG');
-  window.ktLocale={country:cur.c,currency:cur.cur,tz:cur.tz||browserTz};
-  var RATES={}; try{ var cached=JSON.parse(localStorage.getItem('kt_fx')||'null'); if(cached&&cached.rates) RATES=cached.rates; }catch(e){}
-  function rateFor(cur){ if(cur==='USD') return 1; if(cur==='UGX'&&window.KT_RATE) return window.KT_RATE; return RATES[cur]||0; }
-  function fmt(usd,cur){ var r=rateFor(cur); if(!r) return null; var v=usd*r, step=r>=1000?1000:(r>=100?10:(r>=10?1:0.5)); v=Math.round(v/step)*step; return cur+' '+v.toLocaleString('en-US',{maximumFractionDigits:r<5?2:0}); }
-  window.ktAddLocal=function(){
-    var cur=window.ktLocale.currency;
-    document.querySelectorAll('.ugx-target').forEach(function(el){
-      var raw=el.getAttribute('data-usd-text'); if(raw===null){ raw=el.textContent; el.setAttribute('data-usd-text',raw); }
-      var tag=el.querySelector('.ugx');
-      if(cur==='USD'||!/\$\s*\d/.test(raw)){ if(tag) tag.remove(); return; }
-      var ok=true, txt='≈ '+raw.replace(/\$\s*(\d+(?:\.\d+)?)/g,function(_,n){ var f=fmt(parseFloat(n),cur); if(!f) ok=false; return f||''; });
-      if(!ok){ if(tag) tag.remove(); return; }
-      if(!tag){ el.textContent=raw; tag=document.createElement('small'); tag.className='ugx'; el.appendChild(tag); }
-      if(tag.textContent!==txt) tag.textContent=txt;
-    });
-  };
+  window.ktLocale={country:cur.c,dial:cur.d,tz:cur.tz||browserTz};
+  /* prices are shown in US dollars only: no currency conversion */
+  window.ktAddLocal=function(){ document.querySelectorAll('.ugx').forEach(function(t){ t.remove(); }); };
   window.ktAddUgx=window.ktAddLocal;
-  function fetchRates(){
-    var need=Object.keys(RATES).length===0; try{ var c=JSON.parse(localStorage.getItem('kt_fx')||'null'); if(c&&Date.now()-c.t<86400000&&!need) return; }catch(e){}
-    if(window.ktLocale.currency==='USD') return;
-    fetch('https://open.er-api.com/v6/latest/USD').then(function(r){return r.json();}).then(function(j){ if(j&&j.rates){ RATES=j.rates; try{ localStorage.setItem('kt_fx',JSON.stringify({t:Date.now(),rates:j.rates})); }catch(e){} window.ktAddLocal(); } }).catch(function(){});
-  }
+  function fetchRates(){}
   function fillSelects(){
     ['reg-country','profCountry','footRegion'].forEach(function(id){ var s=document.getElementById(id); if(!s) return;
-      s.innerHTML=COUNTRIES.map(function(x){return '<option value="'+x.c+'">'+x.n+' ('+x.cur+')</option>';}).join(''); s.value=window.ktLocale.country; });
+      s.innerHTML=COUNTRIES.map(function(x){return '<option value="'+x.c+'">'+x.n+' (+'+x.d+')</option>';}).join(''); s.value=window.ktLocale.country; });
   }
   window.ktSetCountry=function(code,silent){
-    var x=find(code); if(!x) return; window.ktLocale={country:x.c,currency:x.cur,tz:x.tz||browserTz};
+    var x=find(code); if(!x) return; window.ktLocale={country:x.c,dial:x.d,tz:x.tz||browserTz};
     try{ localStorage.setItem('kt_country',x.c); }catch(e){}
     fillSelects(); window.ktAddLocal(); fetchRates();
     if(!silent) document.dispatchEvent(new CustomEvent('ktcountry',{detail:x.c}));
@@ -4407,5 +4385,26 @@ import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-aut
 })();
 </script>
 
+<style>.kt-bigprice{display:flex;align-items:baseline;gap:6px;margin:4px 0 10px;flex-wrap:wrap}.kt-bigprice b{font-size:34px;line-height:1}.kt-bigprice small{color:var(--text-dim)}.kt-was{text-decoration:line-through;opacity:.55;font-size:15px}.kt-was:empty{display:none}.kt-save{font-size:12px;color:var(--gold);margin-top:6px}.kt-offbadge{position:absolute;top:10px;left:10px;background:#E5484D;color:#fff;font-weight:700;font-size:12px;padding:3px 9px;border-radius:999px;z-index:3}.kt-scroll{display:none}@media (max-width:720px){.kt-tier-scroll{flex-direction:column;overflow-x:visible;scroll-snap-type:none;gap:14px;padding:6px 0 10px}.kt-tier-card{flex:none;width:100%}.kt-tier-card .bot-media{aspect-ratio:16/9;max-height:150px}.kt-swipe{display:none}.kt-scroll{display:inline}}#offersStrip:empty{display:none}#offersStrip{margin:0 0 22px}.kt-off{border:1px solid #C6A153;border-radius:14px;padding:16px;margin-bottom:14px;background:rgba(198,161,83,.08)}.kt-off h3{margin:0 0 4px;font-size:18px}.kt-off .sv{display:inline-block;background:#C6A153;color:#111;border-radius:999px;padding:2px 10px;font-weight:700;font-size:12px;margin-left:8px;vertical-align:middle}.kt-off .tr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.1);flex-wrap:wrap}.kt-off s{opacity:.55;margin-right:8px}.kt-off small{opacity:.7}</style>
+<script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const db=getFirestore(getApp()),box=document.getElementById('offersStrip');
+const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const m=n=>'$'+(Math.round(n*100)/100).toLocaleString('en-US',{maximumFractionDigits:2});
+let L=[],tm;const bc=document.getElementById('botsContainer');
+function mark(){obs.disconnect();bc.querySelectorAll('.kt-offbadge').forEach(e=>e.remove());bc.querySelectorAll('.kt-was').forEach(e=>{e.textContent=''});
+  L.forEach(o=>o.tiers.forEach(t=>{const card=[...bc.querySelectorAll('.bot-card')].find(c=>c.dataset.botName===o.product),tc=card&&card.querySelector('.kt-tier-card[data-tier-key="'+CSS.escape(t.key)+'"]');if(!tc)return;
+    const w=tc.querySelector('.kt-was');if(w)w.textContent=m(t.orig.m);const b=document.createElement('span');b.className='kt-offbadge';b.textContent='-'+o.pct+'%';tc.appendChild(b)}));
+  obs.observe(bc,{childList:true,subtree:true})}
+const obs=new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(mark,150)});obs.observe(bc,{childList:true,subtree:true});
+onSnapshot(collection(db,'offers'),s=>{
+  L=s.docs.map(d=>d.data()).filter(o=>o.active!==false&&o.tiers&&o.tiers.length).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  box.innerHTML=L.map(o=>'<div class="kt-off"><h3>'+esc(o.title)+'<span class="sv">'+esc(o.pct)+'% OFF</span></h3><small>'+esc(o.product)+' · special rent prices while the offer lasts</small>'+o.tiers.map(t=>'<div class="tr"><b>'+esc(t.name)+'</b><span><s>'+m(t.orig.m)+'</s><b>'+m(t.now.m)+'</b> / month</span><button type="button" class="btn btn-gold" data-p="'+esc(o.product)+'" data-t="'+esc(t.key)+'">Rent this tier</button></div>').join('')+'</div>').join('');
+mark()},()=>{});
+box.addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;
+  const card=[...document.querySelectorAll('.bot-card')].find(c=>c.dataset.botName===b.dataset.p),btn=card&&card.querySelector('[data-action="rent"][data-tier="'+CSS.escape(b.dataset.t)+'"]');
+  if(btn)btn.click();else document.getElementById('botsContainer').scrollIntoView({behavior:'smooth'})});
+</script>
 </body>
 </html>
