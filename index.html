@@ -1510,7 +1510,7 @@
       </div>
       <div id="accountFieldRow" class="form-row" style="display:none;">
         <div class="form-group form-group-full" id="accountsContainer">
-          <span class="form-helper-note" style="margin:4px 0 8px;padding:0;border:none;">Standard tier — up to 6 accounts per platform. You can add or remove accounts later from your Licenses tab.</span>
+          <span class="form-helper-note" style="margin:4px 0 8px;padding:0;border:none;">Standard tier — up to 6 accounts per platform. You can add accounts and instruments later from your Licenses tab. Once saved they can't be edited there, so contact support to change one.</span>
         </div>
       </div>
       <div class="form-group form-group-full">
@@ -2571,7 +2571,7 @@
                              (d.status || '').toLowerCase() === 'suspended' ? 'status-suspended' : 'status-progress';
         const platformDetail = d.platform === 'TradingView'
           ? `TradingView username: ${d.tradingViewUsername || '—'}`
-          : `MT5 account: ${d.mt5AccountNumber || '—'}`;
+          : '<div class="kt-acct-mount"></div>';
         const card = document.createElement('div');
         card.className = 'request-card';
         const isRental = d.subscriptionType === 'Rental';
@@ -2600,6 +2600,7 @@
             <span class="admin-save-msg"></span>
           ` : ''}
         `;
+        (function ktMountAccts() { var el = card.querySelector('.kt-acct-mount'); if (!el) return; if (window.ktAccountsPanel) window.ktAccountsPanel(el, d, licSnap.id); else setTimeout(ktMountAccts, 300); })();
         if (isRental) {
           card.querySelector('.tier-btn').addEventListener('click', () => { if (window.ktNav) window.ktNav('bots'); setTimeout(() => { const c = [...document.querySelectorAll('.bot-card')].find((x) => x.dataset.botName === d.product); (c || document.getElementById('botsContainer')).scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 450); });
           card.querySelector('.renew-btn').addEventListener('click', async () => {
@@ -4395,6 +4396,7 @@ import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-aut
       var max=Math.max(1,t.mt5Accounts||1); h+='<label>How many MT5 accounts will you use? (up to '+max+')</label><select id="kbCnt">'+Array.from({length:max},function(_,i){return '<option'+(i+1===st.count?' selected':'')+'>'+(i+1)+'</option>';}).join('')+'</select>';
       for(var i=0;i<st.count;i++) h+='<input class="kbAcc" data-i="'+i+'" inputmode="numeric" placeholder="MT5 account number '+(i+1)+' (optional, add later)" value="'+esc(st.accts[i]||'')+'">';
     } else h+='<label>Your TradingView username (optional, add later)</label><input class="kbAcc" data-i="0" value="'+esc(st.accts[0]||'')+'">';
+    if(st.platform!=='TradingView') h+='<p class="note" style="margin:8px 0 0;font-size:12.5px;">After you rent, choose the instruments for each account in My Account, Licenses. Only those instruments will trade.</p>';
     h+='<div class="kb-sum"><div><span>Price</span><b>'+money(pr)+'</b></div><div><span>Your Real wallet</span><b>'+money(av)+'</b></div></div>';
     if(st.msg) h+='<div class="kb-err">'+esc(st.msg)+'</div>';
     if(short>0.0001) h+='<div class="kb-warn">You need '+money(short)+' more in your Real wallet to pay for this.</div><button type="button" class="btn btn-gold btn-lg" id="kbTop" style="width:100%;">Top up my Real wallet</button>';
@@ -4434,6 +4436,147 @@ import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-aut
     else return; st.msg=''; draw();
   });
   document.addEventListener('ktwallet',function(){ if(st&&!$('kbOv').hidden&&!st.done&&!busy){ keepAccts(); draw(); } });
+})();
+</script>
+
+<style>
+.kt-ap{margin:12px 0 4px;border-top:1px solid var(--line);padding-top:12px}
+.kt-ap-h{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;font-size:14px;margin-bottom:8px}
+.kt-ap-h span{font-weight:400;font-size:12.5px;color:var(--text-dim)}
+.kt-ap-row{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0}
+.kt-ap-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.kt-ap-top span{font-size:12.5px;color:var(--text-dim)}
+.kt-ap-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+.kt-ap-chip{border:1px solid var(--gold-soft);color:var(--text);border-radius:999px;padding:4px 11px;font-size:12.5px;line-height:1.3}
+.kt-ap-chip small{color:var(--text-dim);margin-left:5px}
+.kt-ap-none{font-size:13px;color:var(--text-dim);margin:8px 0 2px}
+.kt-ap-btn{margin-top:10px;background:transparent;color:var(--gold);border:1px solid var(--gold-soft);border-radius:10px;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer}
+.kt-ap-btn:hover:not(:disabled){border-color:var(--gold)}
+.kt-ap-btn:disabled{opacity:.5;cursor:default}
+.kt-ap-btn.fill{background:var(--gold);color:#0C121C;border-color:var(--gold)}
+.kt-ap-btn:focus-visible,.kt-ap-tab:focus-visible,.kt-ap-ins:focus-visible,.kt-ap-input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.kt-ap-full{display:inline-block;margin-top:10px;font-size:12.5px;color:var(--text-dim)}
+.kt-ap-pick{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.kt-ap-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.kt-ap-tab{background:transparent;color:var(--text-dim);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
+.kt-ap-tab.on{color:#0C121C;background:var(--gold);border-color:var(--gold)}
+.kt-ap-list{display:grid;gap:6px;max-height:260px;overflow:auto}
+.kt-ap-ins{display:block;width:100%;text-align:left;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;cursor:pointer}
+.kt-ap-ins:hover:not(:disabled){border-color:var(--gold)}
+.kt-ap-ins:disabled{opacity:.5;cursor:default}
+.kt-ap-ins small{display:block;color:var(--text-dim);margin-top:2px;font-size:12px}
+.kt-ap-add{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.kt-ap-input{flex:1 1 180px;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit}
+.kt-ap-note{font-size:12.5px;color:var(--text-dim);margin:10px 0 0}
+.kt-ap-msg{margin-top:10px;font-size:13px;color:var(--buy)}
+.kt-ap-msg.err{color:var(--sell)}
+</style>
+<script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+(function(){
+  var auth=getAuth(getApp()), API='https://kingdom-trader-pay.thekingdomtrader7.workers.dev';
+  function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function key(x){return String(x==null?'':x).toUpperCase().replace(/[^A-Z0-9]/g,'');}
+  var catP=null,catAt=0;
+  /* the instrument list the admin keeps; remembered for a minute */
+  function loadCatalog(){
+    if(catP&&Date.now()-catAt<60000) return catP;
+    catAt=Date.now();
+    catP=fetch(API+'/catalog',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+      .then(function(r){return r.json();})
+      .then(function(j){ if(!j||!j.ok) throw new Error('catalog'); return j; })
+      .catch(function(e){ catP=null; throw e; });
+    return catP;
+  }
+  function accountsOf(d){
+    var a=(Array.isArray(d.accounts)?d.accounts:[]).map(String).filter(Boolean);
+    if(d.mt5AccountNumber&&a.indexOf(String(d.mt5AccountNumber))<0) a.unshift(String(d.mt5AccountNumber));
+    return a;
+  }
+  function listOf(d,a){ var m=d.accountInstruments; return m&&typeof m==='object'&&Array.isArray(m[a])?m[a].map(String):[]; }
+
+  window.ktAccountsPanel=function(el,d0,licId){
+    if(!el) return;
+    var d=d0, st={open:null,cat:null,catalog:null,msg:'',err:false,busy:false,input:''};
+    var expired=!!(d.expiryDate&&new Date(d.expiryDate+'T23:59:59').getTime()<Date.now());
+    var canEdit=(d.status||'')==='Active'&&!expired;
+    function info(id){ var c=st.catalog; if(!c) return null; for(var i=0;i<c.items.length;i++){ if(key(c.items[i].id)===key(id)) return c.items[i]; } return null; }
+    function chip(id){ var it=info(id); return '<span class="kt-ap-chip">'+esc(it?it.name:id)+(it&&it.broker?'<small>'+esc(it.broker)+'</small>':'')+'</span>'; }
+    function picker(a,list){
+      if(!st.catalog) return '<div class="kt-ap-pick"><p class="kt-ap-none">Loading instruments…</p></div>';
+      var cats=st.catalog.categories||[]; if(!st.cat||cats.indexOf(st.cat)<0) st.cat=cats[0]||null;
+      var items=st.catalog.items.filter(function(x){ return x.category===st.cat&&!list.some(function(l){return key(l)===key(x.id);}); });
+      var h='<div class="kt-ap-pick"><div class="kt-ap-tabs">'+cats.map(function(c){return '<button type="button" class="kt-ap-tab'+(c===st.cat?' on':'')+'" data-cat="'+esc(c)+'">'+esc(c)+'</button>';}).join('')+'</div><div class="kt-ap-list">';
+      if(!items.length) h+='<p class="kt-ap-none">'+(cats.length?'Nothing more to add in '+esc(st.cat)+'.':'No instruments are available yet.')+'</p>';
+      items.forEach(function(x){
+        h+='<button type="button" class="kt-ap-ins" data-id="'+esc(x.id)+'" data-acc="'+esc(a)+'"'+(st.busy?' disabled':'')+'>'+esc(x.name)+'<small>'+esc(x.id)+(x.broker?' · find it at '+esc(x.broker):'')+'</small></button>';
+      });
+      return h+'</div></div>';
+    }
+    function draw(){
+      var accs=accountsOf(d), max=Math.max(1,+d.maxSlots||1), per=+d.instruments||0;
+      var h='<div class="kt-ap"><div class="kt-ap-h">MT5 accounts<span>'+accs.length+' of '+max+' used</span></div>';
+      if(!accs.length) h+='<p class="kt-ap-none">No MT5 account added yet. Add your account number so your bot can start trading.</p>';
+      accs.forEach(function(a){
+        var list=listOf(d,a), full=per>0&&list.length>=per;
+        h+='<div class="kt-ap-row"><div class="kt-ap-top"><b class="mono">'+esc(a)+'</b><span>'+list.length+(per?' of '+per:'')+' instrument'+(!per&&list.length===1?'':'s')+'</span></div>';
+        h+=list.length?'<div class="kt-ap-chips">'+list.map(chip).join('')+'</div>':'<p class="kt-ap-none">No instruments chosen yet. Your bot trades only the instruments you add here.</p>';
+        if(canEdit){
+          if(full) h+='<span class="kt-ap-full">All '+per+' instrument slots used</span>';
+          else h+='<button type="button" class="kt-ap-btn" data-open="'+esc(a)+'"'+(st.busy?' disabled':'')+'>'+(st.open===a?'Close list':'Add instrument')+'</button>';
+          if(st.open===a&&!full) h+=picker(a,list);
+        }
+        h+='</div>';
+      });
+      if(canEdit&&accs.length<max){
+        h+='<div class="kt-ap-add"><input class="kt-ap-input" inputmode="numeric" maxlength="12" placeholder="MT5 account number" aria-label="MT5 account number" value="'+esc(st.input)+'"><button type="button" class="kt-ap-btn fill" data-addacc="1" style="margin-top:0"'+(st.busy?' disabled':'')+'>Add account</button></div>';
+      } else if(canEdit){ h+='<p class="kt-ap-note">All '+max+' account slot'+(max>1?'s':'')+' used.</p>'; }
+      if(!canEdit) h+='<p class="kt-ap-note">'+(expired?'This licence has expired. Renew it to add accounts or instruments.':'This licence is not active, so accounts and instruments cannot be added.')+'</p>';
+      else h+='<p class="kt-ap-note">Once saved, an account or instrument cannot be edited here. Contact support to change one.</p>';
+      if(st.msg) h+='<div class="kt-ap-msg'+(st.err?' err':'')+'" role="status">'+esc(st.msg)+'</div>';
+      el.innerHTML=h+'</div>';
+    }
+    async function save(body){
+      st.busy=true; st.msg=''; draw();
+      try{
+        var tok=await auth.currentUser.getIdToken();
+        var r=await fetch(API+'/license/manage',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify(Object.assign({licenseId:licId},body))});
+        var j=await r.json().catch(function(){return {};});
+        st.busy=false;
+        if(r.ok&&j.ok){
+          d=Object.assign({},d,{accounts:j.accounts,accountInstruments:j.accountInstruments,mt5AccountNumber:d.mt5AccountNumber||j.accounts[0]});
+          st.open=null; st.input=''; st.msg='Saved.'; st.err=false; draw(); return;
+        }
+        st.msg=j.error||'Could not save. Please try again.'; st.err=true; draw();
+      }catch(e){ st.busy=false; st.msg='Could not reach the server. Please try again.'; st.err=true; draw(); }
+    }
+    el.addEventListener('input',function(e){ if(e.target.classList.contains('kt-ap-input')) st.input=e.target.value.replace(/\D/g,''); });
+    el.addEventListener('click',function(e){
+      if(st.busy) return;
+      var t;
+      if((t=e.target.closest('[data-open]'))){
+        var a=t.getAttribute('data-open'); st.open=st.open===a?null:a; st.msg='';
+        draw();
+        if(st.open&&!st.catalog) loadCatalog().then(function(c){st.catalog=c;draw();}).catch(function(){st.msg='Could not load the instrument list. Please try again.';st.err=true;st.open=null;draw();});
+        return;
+      }
+      if((t=e.target.closest('[data-cat]'))){ st.cat=t.getAttribute('data-cat'); draw(); return; }
+      if((t=e.target.closest('[data-id]'))){
+        var id=t.getAttribute('data-id'), acc=t.getAttribute('data-acc'), it=info(id);
+        if(!window.confirm('Add '+(it?it.name:id)+' to account '+acc+'?\n\nOnce saved you cannot edit it here. To change it later, contact support.')) return;
+        save({action:'add_instrument',account:acc,instrument:id}); return;
+      }
+      if(e.target.closest('[data-addacc]')){
+        var num=(st.input||'').trim();
+        if(!/^[0-9]{4,12}$/.test(num)){ st.msg='An MT5 account number is digits only (4 to 12 digits).'; st.err=true; draw(); return; }
+        if(!window.confirm('Add MT5 account '+num+' to this licence?\n\nOnce saved you cannot edit it here. To change it later, contact support.')) return;
+        save({action:'add_account',account:num});
+      }
+    });
+    draw();
+    loadCatalog().then(function(c){ st.catalog=c; draw(); }).catch(function(){});
+  };
 })();
 </script>
 
