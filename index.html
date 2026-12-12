@@ -4088,7 +4088,7 @@ import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot
   function fail(e){ console.error(e); alert('Could not save: '+(e&&e.code==='permission-denied'?'permission denied. Please check the Firebase rules.':(e&&e.message)||'try again.')); }
 
   async function realDeposit(a,dm,dph,m){
-    var btn=el('wDepBtn'); btn.disabled=true;
+    var btn=el('wDepBtn'); btn.disabled=true; var started=false;
     try{
       var tok=await auth.currentUser.getIdToken(), card=/Card/.test(dm);
       var r=await fetch(REAL_API+'/deposit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({amountUsd:a,paymentMethod:card?'card':'mobile_money',phoneNumber:card?'':'+256'+dph.slice(1)})});
@@ -4097,9 +4097,9 @@ import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot
       el('wDepAmt').value='';
       if(d.redirectUrl){ window.ktSay(m,'Opening the secure card page…','ok'); window.open(d.redirectUrl,'_blank'); }
       else window.ktSay(m,'Check your phone and approve the payment. Your wallet updates by itself.','ok');
-      pollDeposit(d.reference,m);
+      btn.disabled=true; pollDeposit(d.reference,m,function(){ btn.disabled=false; }); started=true;
     }catch(err){ window.ktSay(m,'Could not reach the payment server. Check your internet and try again.','err'); }
-    finally{ btn.disabled=false; }
+    finally{ if(!started) btn.disabled=false; }
   }
   async function realWithdraw(id,m){
     try{
@@ -4117,10 +4117,11 @@ import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot
     if(d.status==='completed'){ window.ktSay(m,'Sent! The money is on its way to your phone.','ok'); return; }
     if(d.status==='rejected'){ window.ktSay(m,'The payout did not go through. The money is back in your wallet.','err'); return; }
   }catch(err){} tick(); },5000); })(); }
-  function pollDeposit(ref,m){ var n=0; (function tick(){ if(n++>40) return; setTimeout(async function(){ try{
+  function pollDeposit(ref,m,done){ var n=0; done=done||function(){}; (function tick(){ if(n++>40){ window.ktSay(m,'We did not get your approval in time. Tap Pay now to try again.','warn'); done(); return; } setTimeout(async function(){ try{
     var tk=await auth.currentUser.getIdToken(), r=await fetch(REAL_API+'/verify-deposit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:JSON.stringify({reference:ref})}), d=await r.json();
-    if(d.paid){ window.ktSay(m,'Payment received. Your real wallet has been credited.','ok'); return; }
-    if(d.status==='failed'||d.status==='cancelled'){ window.ktSay(m,'The payment was not completed.','err'); return; }
+    if(d.paid){ window.ktSay(m,'Payment received. Your real wallet has been credited.','ok'); done(); return; }
+    if(d.status==='cancelled'||d.status==='failed'){ window.ktSay(m,'Payment cancelled, nothing was taken. Tap Pay now to try again.','warn'); done(); return; }
+    if(d.status==='expired'){ window.ktSay(m,'The payment prompt timed out. Tap Pay now to try again.','warn'); done(); return; }
   }catch(err){} tick(); },5000); })(); }
 
   document.addEventListener('click',async function(e){
