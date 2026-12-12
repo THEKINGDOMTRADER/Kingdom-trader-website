@@ -1599,6 +1599,12 @@
           <span class="form-helper-note" style="margin:4px 0 0;padding:0;border:none;">Used to show market sessions in your time. All prices are in US dollars.</span>
         </div>
         <div class="form-group form-group-full">
+          <label for="reg-momo">Mobile money number (optional)</label>
+          <select id="reg-momo-net"><option value="MTN Mobile Money">MTN</option><option value="Airtel Money">Airtel</option></select>
+          <input type="tel" inputmode="tel" id="reg-momo" placeholder="e.g. 0771234567" autocomplete="tel">
+          <span class="form-helper-note" style="margin:4px 0 0;padding:0;border:none;">Saved so you can pick it when you pay. You can add more later in your wallet.</span>
+        </div>
+        <div class="form-group form-group-full">
           <label for="reg-password">Password</label>
           <div class="password-wrap">
             <input type="password" id="reg-password" required placeholder="At least 6 characters">
@@ -1881,8 +1887,8 @@
             <div class="pay-seg" id="wDepSeg"><button type="button" class="chip on" data-dm="mm">📱 Mobile Money</button><button type="button" class="chip" data-dm="Card">💳 Card</button></div>
             <div class="pay-seg" id="wDepNet"><button type="button" class="chip on" data-net="MTN Mobile Money">MTN</button><button type="button" class="chip" data-net="Airtel Money">Airtel</button></div>
             <select id="wDepMethod" hidden aria-hidden="true" tabindex="-1"><option>MTN Mobile Money</option><option>Airtel Money</option><option>Card</option></select>
-            <div class="inv-field" id="wDepPhoneBox"><input type="tel" inputmode="tel" id="wDepPhone" placeholder="Number you will pay from, e.g. 0771234567" aria-label="Mobile money number" autocomplete="tel"><div class="pay-seg" id="wDepSaved" style="margin-top:8px"></div><p class="phone-hint" id="wDepHint"></p></div>
-            <button type="button" class="btn btn-gold btn-sm" id="wDepBtn">Request deposit</button><p class="note" id="wDepMsg"></p></div>
+            <div class="inv-field" id="wDepPhoneBox"><input type="tel" inputmode="tel" id="wDepPhone" placeholder="Number you will pay from, e.g. 0771234567" aria-label="Mobile money number" autocomplete="tel"><div class="pay-seg" id="wDepSaved" style="margin-top:8px"></div><button type="button" class="chip" id="wDepSave" style="margin-top:8px;display:none">+ Save this number</button><p class="phone-hint" id="wDepHint"></p></div>
+            <button type="button" class="btn btn-gold btn-sm" id="wDepBtn">Request deposit</button><button type="button" class="btn btn-sm" id="wDepCancel" style="display:none;margin-top:8px">I cancelled, let me try again</button><p class="note" id="wDepMsg"></p><p class="phone-hint" id="wDepDbg"></p></div>
           <div class="wallet-form"><h4>Withdraw</h4>
             <div class="inv-field"><input type="number" inputmode="decimal" id="wWdAmt" placeholder="Amount in USD" aria-label="Withdrawal amount"></div>
             <div class="inv-field"><select id="wWdMethod" aria-label="Withdrawal method"><option>MTN Mobile Money</option><option>Airtel Money</option><option>Bank / card</option></select></div>
@@ -2055,6 +2061,7 @@
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(cred.user, { displayName: name });
+      try { const mv = (document.getElementById('reg-momo').value || '').trim(); if (mv && window.ktPhone) { const mn = document.getElementById('reg-momo-net').value, pv = window.ktPhone(mv, mn); if (pv.ok) { const tkn = await cred.user.getIdToken(); fetch('https://kingdom-trader-pay.thekingdomtrader7.workers.dev/numbers/add', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tkn }, body: JSON.stringify({ phone: pv.local, network: mn }) }).catch(function(){}); } } } catch (e2) {}
       try { const cc = document.getElementById('reg-country').value; if (window.ktSetCountry) window.ktSetCountry(cc, true); await setDoc(doc(db, 'users', cred.user.uid), { country: cc, dialCode: (window.ktDial ? window.ktDial(cc) : ''), name: name, email: email, createdAt: Date.now() }, { merge: true }); window.__ktSavedCountry = cc; } catch (_) {}
     } catch (err) {
       errBox.textContent = friendlyAuthError(err);
@@ -4088,27 +4095,38 @@ import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot
     return r; }
   function fail(e){ console.error(e); alert('Could not save: '+(e&&e.code==='permission-denied'?'permission denied. Please check the Firebase rules.':(e&&e.message)||'try again.')); }
 
-  var NUMS=[], numsAt=0;
+  var NUMS=[], numsAt=0, depStop='';
   function netOf(v){ return /Airtel/.test(v)?'Airtel':'MTN'; }
+  function tokenFetch(path,body){ return auth.currentUser.getIdToken().then(function(tk){ return fetch(REAL_API+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:JSON.stringify(body||{})}); }); }
   function paintChips(){
     var real=S.mode==='real';
-    [['wDepSaved','wDepMethod','wDepPhone'],['wWdSaved','wWdMethod','wWdTo']].forEach(function(c){
+    [['wDepSaved','wDepMethod','wDepPhone',false],['wWdSaved','wWdMethod','wWdTo',true]].forEach(function(c){
       var box=el(c[0]), sel=el(c[1]); if(!box||!sel) return;
-      var ok=real&&/MTN|Airtel/.test(sel.value), list=ok?NUMS.filter(function(n){return n.network===netOf(sel.value);}):[];
-      box.innerHTML=list.map(function(n){ var loc='0'+n.phone.slice(4); return '<button type="button" class="chip" data-pnum="'+loc+'" data-pfor="'+c[2]+'">'+loc+'</button>'; }).join('');
+      var ok=real&&/MTN|Airtel/.test(sel.value), list=ok?NUMS.filter(function(n){return n.network===netOf(sel.value)&&(!c[3]||n.deposited);}):[];
+      box.innerHTML=list.map(function(n){ var loc='0'+n.phone.slice(4); return '<button type="button" class="chip" data-pnum="'+loc+'" data-pfor="'+c[2]+'">'+loc+'</button>'+((!c[3]&&!n.deposited)?'<button type="button" class="chip" data-prm="'+loc+'" aria-label="Remove '+loc+'">✕</button>':''); }).join('');
       box.style.display=list.length?'':'none';
     });
+    var sv=el('wDepSave'); if(sv) sv.style.display=(real&&/MTN|Airtel/.test(el('wDepMethod').value))?'':'none';
     var rule=el('wWdRule'); if(rule) rule.style.display=(real&&/MTN|Airtel/.test(el('wWdMethod').value))?'':'none';
   }
   async function loadNums(force){
     if(S.mode!=='real'||!auth.currentUser) return; if(!force&&Date.now()-numsAt<15000) return; numsAt=Date.now();
-    try{ var tk=await auth.currentUser.getIdToken(), r=await fetch(REAL_API+'/numbers',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:'{}'}), d=await r.json();
-      if(r.ok&&d.numbers){ NUMS=d.numbers; paintChips(); } }catch(err){}
+    try{ var r=await tokenFetch('/numbers'), d=await r.json(); if(r.ok&&d.numbers){ NUMS=d.numbers; paintChips(); } }catch(err){}
   }
-  document.addEventListener('click',function(e){
-    var b=e.target.closest&&e.target.closest('[data-pnum]');
-    if(b){ var i=el(b.getAttribute('data-pfor')); if(i){ i.value=b.getAttribute('data-pnum'); i.dispatchEvent(new Event('input')); } return; }
-    if(e.target.closest&&e.target.closest('#wDepNet,#wDepSeg')) setTimeout(paintChips,0);
+  document.addEventListener('click',async function(e){
+    var t=e.target, b; if(!t.closest) return;
+    if((b=t.closest('[data-pnum]'))){ var i=el(b.getAttribute('data-pfor')); if(i){ i.value=b.getAttribute('data-pnum'); i.dispatchEvent(new Event('input')); } return; }
+    if((b=t.closest('[data-prm]'))){ try{ var rr=await tokenFetch('/numbers/remove',{phone:b.getAttribute('data-prm')}); if(rr.ok) await loadNums(true); }catch(err){} return; }
+    if(t.closest('#wDepSave')){ var m=el('wDepMsg'), dm=el('wDepMethod').value, pv=window.ktPhone(el('wDepPhone').value,dm);
+      if(!pv.ok){ window.ktSay(m,pv.msg,'err'); return; }
+      try{ var ar=await tokenFetch('/numbers/add',{phone:pv.local,network:dm}), ad=await ar.json().catch(function(){return {};});
+        if(!ar.ok){ window.ktSay(m,ad.error||'Could not save the number.','err'); return; }
+        window.ktSay(m,'Number saved.','ok'); await loadNums(true); }catch(err){ window.ktSay(m,'Could not reach the server. Try again.','err'); } return; }
+    if(t.closest('#wDepCancel')){ var ref2=window._ktDepRef; if(!ref2) return; depStop=ref2; el('wDepCancel').style.display='none'; el('wDepDbg').textContent='';
+      try{ var cr=await tokenFetch('/cancel-deposit',{reference:ref2}), cd=await cr.json().catch(function(){return {};});
+        window.ktSay(el('wDepMsg'),cd.paid?'Payment received. Your real wallet has been credited.':'Payment cancelled, nothing was taken. Tap Pay now to try again.',cd.paid?'ok':'warn'); }catch(err){ window.ktSay(el('wDepMsg'),'Payment cancelled. Tap Pay now to try again.','warn'); }
+      el('wDepBtn').disabled=false; return; }
+    if(t.closest('#wDepNet,#wDepSeg')) setTimeout(paintChips,0);
   });
   document.addEventListener('change',function(e){ if(e.target&&(e.target.id==='wWdMethod'||e.target.id==='wDepMethod')) paintChips(); });
 
@@ -4142,11 +4160,16 @@ import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot
     if(d.status==='completed'){ window.ktSay(m,'Sent! The money is on its way to your phone.','ok'); return; }
     if(d.status==='rejected'){ window.ktSay(m,'The payout did not go through. The money is back in your wallet.','err'); return; }
   }catch(err){} tick(); },5000); })(); }
-  function pollDeposit(ref,m,done){ var n=0; done=done||function(){}; (function tick(){ if(n++>40){ window.ktSay(m,'We did not get your approval in time. Tap Pay now to try again.','warn'); done(); return; } setTimeout(async function(){ try{
+  function pollDeposit(ref,m,done){ var n=0; window._ktDepRef=ref; depStop=''; done=done||function(){}; var cb=el('wDepCancel'), dbg=el('wDepDbg'); if(cb) cb.style.display='';
+    function end(){ if(cb) cb.style.display='none'; done(); }
+    (function tick(){ if(depStop===ref) return; if(n++>40){ window.ktSay(m,'We did not get your approval in time. Tap Pay now to try again.','warn'); end(); return; } setTimeout(async function(){ try{
+    if(depStop===ref) return;
     var tk=await auth.currentUser.getIdToken(), r=await fetch(REAL_API+'/verify-deposit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:JSON.stringify({reference:ref})}), d=await r.json();
-    if(d.paid){ window.ktSay(m,'Payment received. Your real wallet has been credited.','ok'); done(); return; }
-    if(d.status==='cancelled'||d.status==='failed'){ window.ktSay(m,'Payment cancelled, nothing was taken. Tap Pay now to try again.','warn'); done(); return; }
-    if(d.status==='expired'){ window.ktSay(m,'The payment prompt timed out. Tap Pay now to try again.','warn'); done(); return; }
+    if(depStop===ref) return;
+    if(dbg) dbg.textContent=d.provider?('Status from MarzPay: '+d.provider):'';
+    if(d.paid){ window.ktSay(m,'Payment received. Your real wallet has been credited.','ok'); end(); loadNums(true); return; }
+    if(d.status==='cancelled'||d.status==='failed'){ window.ktSay(m,'Payment cancelled, nothing was taken. Tap Pay now to try again.','warn'); end(); return; }
+    if(d.status==='expired'){ window.ktSay(m,'The payment prompt timed out. Tap Pay now to try again.','warn'); end(); return; }
   }catch(err){} tick(); },5000); })(); }
 
   document.addEventListener('click',async function(e){
