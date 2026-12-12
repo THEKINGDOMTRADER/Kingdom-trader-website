@@ -1100,6 +1100,7 @@
   .bell-item.unread{background:rgba(198,161,83,.09);}
   .bell-item b{display:block;font-size:13.5px;color:var(--text);} .bell-item span{display:block;font-size:12.5px;color:var(--text-dim);margin-top:2px;} .bell-item small{display:block;font-size:11px;color:var(--text-dim);margin-top:4px;}
   .bell-item em{font-style:normal;color:var(--gold);font-size:12px;font-weight:600;}
+  .bell-item b .mtag{display:inline-block;font-style:normal;font-size:10px;font-weight:800;letter-spacing:.4px;padding:1px 6px;margin-right:6px;border-radius:4px;vertical-align:1px;} .bell-item b .mtag.real{background:rgba(46,160,67,.18);color:var(--buy);border:1px solid var(--buy);} .bell-item b .mtag.demo{background:rgba(224,165,38,.16);color:#E0A526;border:1px solid #E0A526;}
   .bell-empty{padding:22px 14px;text-align:center;color:var(--text-dim);font-size:13.5px;}
   #ktToasts{position:fixed;top:calc(var(--nav-h,64px) + 10px);left:50%;transform:translateX(-50%);width:min(540px,calc(100vw - 24px));display:grid;gap:8px;z-index:3000;pointer-events:none;}
   .kt-toast{pointer-events:auto;display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:8px;border:1px solid var(--line);border-left-width:6px;background:#18223A;color:#fff;font-size:14px;font-weight:600;line-height:1.4;box-shadow:0 10px 30px rgba(0,0,0,.55);animation:ktToastIn .25s ease;}
@@ -4213,8 +4214,31 @@ import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot
   window.ktSay=function(el,text,type){ if(!el) return; el.textContent=text; el.className=(el.className||'').replace(/\bsay-\w+/g,'').trim()+' say-'+type; if(type==='err'||type==='warn') window.ktToast(text,type); };
   window.alert=function(m){ m=String(m); var ty=/not enough|insufficient|could not|can.?t |cannot|denied|fail|error|invalid|wrong|unable|offline|enter a/i.test(m)?'err':(/success|saved|sent|thank|done/i.test(m)?'ok':'info'); window.ktToast(m,ty); };
   var off=document.createElement('div'); off.id='ktOffline'; off.hidden=true; off.setAttribute('role','alert'); off.textContent='⚠️ You are offline. Reconnect to the internet before you save or pay.'; document.body.appendChild(off);
-  function net(){ off.hidden=navigator.onLine!==false; }
-  addEventListener('offline',function(){ net(); }); addEventListener('online',function(){ net(); window.ktToast('You are back online.','ok'); }); net();
+  /* The phone's "online" flag is not reliable inside the Android app (it stays true on Wi-Fi with no internet),
+     so we also try to reach a tiny address every few seconds. If that fails, we show the offline bar. */
+  var probeFail=false, lastShown=null, inApp=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+  function net(){
+    var isOff=(navigator.onLine===false)||probeFail;
+    off.hidden=!isOff;
+    if(lastShown===true&&!isOff) window.ktToast('You are back online.','ok');
+    lastShown=isOff;
+  }
+  function probe(){
+    if(document.hidden) return;
+    if(navigator.onLine===false){ probeFail=true; net(); return; }
+    var done=false, ctl=('AbortController' in window)?new AbortController():null;
+    var timer=setTimeout(function(){ if(done) return; done=true; probeFail=true; net(); if(ctl) try{ctl.abort();}catch(e){} },6000);
+    fetch('https://kingdom-trader-pay.thekingdomtrader7.workers.dev/?p='+Date.now(),{method:'GET',mode:'no-cors',cache:'no-store',signal:ctl?ctl.signal:undefined})
+      .then(function(){ if(done) return; done=true; clearTimeout(timer); probeFail=false; net(); })
+      .catch(function(){ if(done) return; done=true; clearTimeout(timer); probeFail=true; net(); });
+  }
+  addEventListener('offline',function(){ probeFail=true; net(); });
+  addEventListener('online',function(){ probe(); });
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) probe(); });
+  try{ var CN=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Network;
+    if(CN&&CN.addListener) CN.addListener('networkStatusChange',function(st){ probeFail=!(st&&st.connected); net(); if(st&&st.connected) probe(); }); }catch(e){}
+  setInterval(probe,inApp?5000:15000);
+  net(); probe();
 
   /* ---- Ugandan MTN / Airtel number check ---- */
   var MTN={'76':1,'77':1,'78':1}, AIR={'70':1,'74':1,'75':1};
@@ -4283,7 +4307,7 @@ import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot
     });
     var T=window.__ktTx||{};
     (T.led||[]).forEach(function(x){ var ty=x.st==='Completed'?'ok':(x.st==='Pending'?'warn':'err'), tt=x.st==='Completed'?'Completed':(x.st==='Pending'?'Pending':'Not approved');
-      out.push({key:'led:'+x.t+':'+x.st+':'+x.amt,cat:x.svc==='Wallet'?'Wallet':x.svc,ty:ty,title:String(x.label).split(' — ')[0]+' · '+tt,text:(x.rt?x.rt+' · ':'')+money(x.amt),t:x.t,href:'#account-wallet'}); });
+      out.push({key:'led:'+x.t+':'+x.st+':'+x.amt,cat:x.svc==='Wallet'?'Wallet':x.svc,ty:ty,title:String(x.label).split(' — ')[0]+' · '+tt,text:(x.rt?x.rt+' · ':'')+money(x.amt),t:x.t,href:'#account-wallet',mode:(String(x.mode||'').toLowerCase()==='real'?'real':'demo')}); });
     (T.plan||[]).forEach(function(x){ var ty=/ready|complet|active/i.test(x.st)?'ok':(/await|pending/i.test(x.st)?'warn':'info'); out.push({key:'plan:'+(x.ref||x.label)+':'+x.st,cat:'Investments',ty:ty,title:x.label,text:x.st,t:x.t,href:'#account-invest'}); });
     out=out.filter(function(n){ return n.t&&Date.now()-n.t<60*864e5; }).sort(function(a,b){return b.t-a.t;}).slice(0,40);
     out.forEach(function(n){ n.read=!!readSet[n.key]||Date.now()-n.t>7*864e5; });
@@ -4294,13 +4318,13 @@ import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot
     if(c){ c.textContent=cnt>9?'9+':cnt; c.hidden=!cnt; }
     var panel=document.getElementById('bellPanel'); if(!panel||panel.hidden) return;
     var list=items.filter(function(n){return cat==='All'||n.cat===cat;});
-    panel.querySelector('.bell-list').innerHTML=list.length?list.map(function(n){ return '<a class="bell-item '+n.ty+(n.read?'':' unread')+'" href="'+n.href+'"><b>'+esc(n.title)+'</b><span>'+esc(n.text)+'</span><small>'+rel(n.t)+' · <em>Open</em></small></a>'; }).join(''):'<div class="bell-empty">No notifications here yet.</div>';
+    panel.querySelector('.bell-list').innerHTML=list.length?list.map(function(n){ return '<a class="bell-item '+n.ty+(n.read?'':' unread')+'" href="'+n.href+'"><b>'+(n.mode?'<i class="mtag '+n.mode+'">'+(n.mode==='real'?'REAL':'DEMO')+'</i>':'')+esc(n.title)+'</b><span>'+esc(n.text)+'</span><small>'+rel(n.t)+' · <em>Open</em></small></a>'; }).join(''):'<div class="bell-empty">No notifications here yet.</div>';
     panel.querySelectorAll('.bell-tabs button').forEach(function(b){ b.classList.toggle('on',b.getAttribute('data-cat')===cat); });
   }
   function refresh(){
     items=build();
     var fresh=items.filter(function(n){ return !n.read&&!seen[n.key]; });
-    if(!firstBuild&&fresh.length){ var f=fresh[0]; window.ktToast(f.title+' — '+f.text,f.ty==='info'?'info':f.ty); }
+    if(!firstBuild&&fresh.length){ var f=fresh[0]; window.ktToast((f.mode?(f.mode==='real'?'[REAL] ':'[DEMO] '):'')+f.title+' — '+f.text,f.ty==='info'?'info':f.ty); }
     items.forEach(function(n){ seen[n.key]=1; });
     if(items.length||window.__ktReq) firstBuild=false;
     paint();
