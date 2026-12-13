@@ -2622,33 +2622,16 @@
               const amount = window.ktRentFor(myTier, days);
               if (!(amount > 0)) { msg.textContent = 'This tier has no rent price yet. Please contact support.'; return; }
 
-              if (!window.confirm(`Renew ${d.product} for ${days} days — $${amount}?\n\nThis creates a renewal request. Pay it in “Your requests” and we extend your licence once the payment is confirmed.`)) {
+              if (!window.confirm(`Renew ${d.product} for ${days} days for $${amount}?\n\nThe money is taken from your Real wallet.`)) {
                 return;
               }
-
-              const ticketId = 'KT-' + Date.now().toString(36).slice(-4).toUpperCase() + '-' + Math.random().toString(36).slice(-3).toUpperCase();
-
-              await addDoc(collection(db, 'requests'), {
-                uid: uid,
-                ticketId: ticketId,
-                title: `${d.product} — Renewal`,
-                name: auth.currentUser.displayName || '',
-                contact: auth.currentUser.email || '',
-                service: 'Renew license',
-                platform: d.platform,
-                accountNumber: d.mt5AccountNumber || d.tradingViewUsername || '',
-                tier: d.tier || 'Standard',
-                strategy: `Renewal request for ${days} days`,
-                status: 'Awaiting Payment',
-                note: `Renewal request received — you owe $${amount}. Pay it below, and we extend your licence once the payment is confirmed.`,
-                deliveryLink: '',
-                amountDue: amount,
-                durationDays: days,
-                renewalForLicenseId: licSnap.id,
-                createdAt: serverTimestamp()
-              });
-
-              msg.textContent = 'Renewal request created — check "Your requests" above to pay.';
+              msg.textContent = 'Processing…';
+              const tok = await auth.currentUser.getIdToken();
+              const rr = await fetch('https://kingdom-trader-pay.thekingdomtrader7.workers.dev/shop/renew', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ licenseId: licSnap.id, days: days }) });
+              const jj = await rr.json().catch(() => ({}));
+              if (rr.ok && jj.ok) msg.textContent = 'Renewed until ' + jj.expiry + '. $' + jj.price + ' was paid from your Real wallet.';
+              else if (rr.status === 402) msg.textContent = 'Your Real wallet is short by $' + jj.needMore + '. Add money in My Account, then renew again.';
+              else msg.textContent = jj.error || 'The renewal did not go through. You have not been charged.';
             } catch (err) {
               msg.textContent = 'Error: ' + err.message;
             }
