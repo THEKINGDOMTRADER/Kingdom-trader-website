@@ -1612,7 +1612,7 @@
         <div class="form-group form-group-full">
           <label for="reg-password">Password</label>
           <div class="password-wrap">
-            <input type="password" id="reg-password" required placeholder="At least 6 characters">
+            <input type="password" id="reg-password" required minlength="10" placeholder="10+ characters: Aa, a number, a symbol">
             <button type="button" class="toggle-pw" data-target="reg-password">Show</button>
           </div>
         </div>
@@ -2061,7 +2061,7 @@
   function friendlyAuthError(err) {
     const code = err.code || '';
     if (code.includes('email-already-in-use')) return "That email is already registered — try logging in instead, or use a different email.";
-    if (code.includes('weak-password')) return "Password must be at least 6 characters.";
+    if (code.includes('weak-password') || code.includes('password-does-not-meet-requirements')) return "Password needs at least 10 characters with a capital letter, a small letter, a number and a symbol.";
     if (code.includes('invalid-email')) return "That email address doesn't look valid — please check it.";
     if (code.includes('user-not-found') || code.includes('wrong-password') || code.includes('invalid-credential')) return "Incorrect email or password. Please try again.";
     if (code.includes('network-request-failed')) return "Network problem — check your internet connection and try again.";
@@ -2079,6 +2079,7 @@
     errBox.textContent = '';
     const phone = window.ktNormPhone ? window.ktNormPhone(document.getElementById('reg-phone').value, document.getElementById('reg-country').value) : '';
     if (!phone) { errBox.textContent = 'Please enter a valid phone number, for example 0771234567. Outside your country? Start with + and your country code.'; return; }
+    if (password.length < 10 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) { errBox.textContent = friendlyAuthError({ code: 'weak-password' }); return; }
     btn.disabled = true;
     btn.textContent = 'Creating your account…';
     try {
