@@ -1203,6 +1203,14 @@
 <meta name="twitter:image" content="https://thekingdomtrader.space/ai-bots.jpg">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Organization", "name": "The Kingdom Trader", "alternateName": "Kingdom Trader", "url": "https://thekingdomtrader.space/", "logo": "https://thekingdomtrader.space/logo.jpg", "description": "The Kingdom Trader turns your trading strategy into an automated bot for MT5 and TradingView, or lets you choose a ready-built bot. Based in Uganda, serving traders worldwide.", "sameAs": ["https://www.facebook.com/profile.php?id=61596940957661", "https://www.youtube.com/@THEKINGDOMTRADER_Ug", "https://t.me/the_kingdom_trader", "https://www.instagram.com/me_charts"]}</script>
 <style>body[data-active="charts"] [data-page]:not([data-page="charts"]){display:none !important}</style>
+<style>
+.nav-links{gap:clamp(12px,1.6vw,28px)}
+@media (max-width:1280px){.nav-links{display:none !important}.nav-menu-btn{display:flex !important}}
+.kt-promo{max-width:900px;margin:24px auto;padding:22px;border:1px solid var(--gold);border-radius:14px;text-align:center}
+.kt-promo h3{color:var(--gold);margin:0 0 8px}.kt-promo p{color:var(--text-dim);margin:0 0 14px}
+.kt-btn,#charts button{display:inline-block;margin:4px;padding:10px 18px;border:1px solid var(--gold);border-radius:8px;background:transparent;color:var(--gold);font-weight:600;cursor:pointer;text-decoration:none}
+#charts iframe{background:#111;border-radius:8px}
+</style>
 </head>
 <body>
 <div id="ktWatermark" aria-hidden="true"></div>
@@ -1238,6 +1246,8 @@
     <div class="nm-group" data-pages="bots"><button type="button" class="nm-head" aria-expanded="false">Bot catalog <i>▾</i></button>
       <div class="nm-sub" hidden><a href="#bots">All bots</a><a href="#bots-mt5">MT5 bots</a><a href="#bots-tv">TradingView bots</a></div></div>
     <a href="#bots" class="nm-link" id="nmOffers" style="display:none">Offers <b id="nmOffN" style="background:#E5484D;color:#fff;border-radius:99px;padding:1px 7px;font-size:11px;margin-left:6px"></b></a>
+    <div class="nm-group" data-pages="charts"><button type="button" class="nm-head" aria-expanded="false">Charts <i>▾</i></button>
+      <div class="nm-sub" hidden><a href="#charts">1 · Open Charts</a><a href="#charts">2 · Get the Connector</a><a href="#charts">3 · Analyse and trade on MT5</a></div></div>
     <a href="#build" class="nm-link">Build a bot</a>
     <div class="nm-group" data-pages="invest"><button type="button" class="nm-head" aria-expanded="false">Invest <i>▾</i></button>
       <div class="nm-sub" hidden><a href="#invest">Overview</a><a href="#invest-plans">Plans</a><a href="#invest-mine">My plans</a><a href="#invest-statements">Statements</a></div></div>
@@ -1380,11 +1390,14 @@
 <h2>Charts (beta)</h2>
 <div id="chMobile" hidden><p><b>Mobile version coming soon.</b> Charts currently need a Windows PC or VPS with MT5 desktop running our Connector.</p></div>
 <div id="chOut"><p>Log in to see your charts.</p><p><a href="#account">Log in or register</a></p></div>
-<div id="chIn" hidden><ol><li>Open MT5 on a demo account and turn on Algo Trading.</li><li>Create your key below and copy it.</li><li>Run the Kingdom Trader Connector (download coming soon) and paste the key, once.</li><li>Tap Open my chart.</li></ol>
+<div id="chIn" hidden><ol><li>Download the Connector to your Windows computer.</li><li>Open MT5 on a demo account and turn on Algo Trading.</li><li>Create your key, then paste it into the Connector once.</li><li>Open your chart: analyse it here, trade it on MT5.</li></ol>
+<a class="kt-btn" id="chDl">Download Connector (coming soon)</a>
 <button type="button" id="chMake">Create my Connector key</button><p id="chKey" style="word-break:break-all"></p><p id="chMsg"></p>
-<button type="button" id="chOpen">Open my chart</button>
+<button type="button" id="chOpen">Open my chart</button> <button type="button" id="chFull">Full screen</button>
 </div>
 </div></section>
+<section data-page="home"><div class="kt-promo"><h3>Analyse on Kingdom Trader Charts. Trade on MT5.</h3><p>Draw your zones, set alerts, plan your risk and place demo trades, all inside The Kingdom Trader.</p><a class="kt-btn" href="#charts">Open Charts</a></div></section>
+<section data-page="bots"><div class="kt-promo"><h3>See your bot at work</h3><p>Follow its trades on Kingdom Trader Charts, linked to your own MT5 demo account.</p><a class="kt-btn" href="#charts">Open Charts</a></div></section>
 <section id="bots" data-page="bots">
   <div class="wrap">
     <div class="section-head">
@@ -4865,12 +4878,16 @@ el("chMake").onclick = async () => {
     el("chMsg").textContent = d.key ? "Copy it now. It is shown only once and replaces any older key. Keep it private." : d.error;
   } catch (e) { el("chMsg").textContent = "Could not reach the charts service."; }
 };
+// Paste the download link between the quotes once the Connector has passed its test.
+const CONNECTOR_URL = "";
+if (CONNECTOR_URL) { el("chDl").href = CONNECTOR_URL; el("chDl").textContent = "Download Connector (Windows)"; }
+el("chFull").onclick = () => { if (frame && frame.requestFullscreen) frame.requestFullscreen(); };
 window.ktToken = () => auth.currentUser.getIdToken();
 let frame;
 el("chOpen").onclick = () => {
   if (frame) return;
   frame = document.createElement("iframe");
-  frame.src = "charts-app.html"; frame.style.cssText = "width:100%;height:85vh;border:0";
+  frame.allowFullscreen = true; frame.src = "charts-app.html"; frame.style.cssText = "width:100%;height:85vh;border:0";
   el("chIn").appendChild(frame);
 };
 onAuthStateChanged(auth, () => { if (frame) { frame.remove(); frame = null; } });
