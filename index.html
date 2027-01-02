@@ -1202,10 +1202,11 @@
 <meta name="twitter:description" content="Turn your trading strategy into an automated bot, or choose one of ours, ready to deploy.">
 <meta name="twitter:image" content="https://thekingdomtrader.space/ai-bots.jpg">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Organization", "name": "The Kingdom Trader", "alternateName": "Kingdom Trader", "url": "https://thekingdomtrader.space/", "logo": "https://thekingdomtrader.space/logo.jpg", "description": "The Kingdom Trader turns your trading strategy into an automated bot for MT5 and TradingView, or lets you choose a ready-built bot. Based in Uganda, serving traders worldwide.", "sameAs": ["https://www.facebook.com/profile.php?id=61596940957661", "https://www.youtube.com/@THEKINGDOMTRADER_Ug", "https://t.me/the_kingdom_trader", "https://www.instagram.com/me_charts"]}</script>
+<style>body[data-active="charts"] [data-page]:not([data-page="charts"]){display:none !important}</style>
 </head>
 <body>
 <div id="ktWatermark" aria-hidden="true"></div>
-<script>(function(){var m={home:'home',why:'home',start:'start','start-bots':'start','start-invest':'start',request:'start',services:'start',how:'start',process:'start',proof:'start',bots:'bots',invest:'invest',account:'account',contact:'contact',faq:'contact',legal:'legal',admin:'admin'};var pn={start:1,request:1,services:1,how:1,process:1,proof:1,'start-bots':2,'start-invest':3};var id=(location.hash||'').slice(1)||'home';document.body.setAttribute('data-active',m[id]||'home');document.body.setAttribute('data-start',pn[id]||1);})();</script>
+<script>(function(){var m={home:'home',why:'home',start:'start','start-bots':'start','start-invest':'start',request:'start',services:'start',how:'start',process:'start',proof:'start',bots:'bots',charts:'charts',invest:'invest',account:'account',contact:'contact',faq:'contact',legal:'legal',admin:'admin'};var pn={start:1,request:1,services:1,how:1,process:1,proof:1,'start-bots':2,'start-invest':3};var id=(location.hash||'').slice(1)||'home';document.body.setAttribute('data-active',m[id]||'home');document.body.setAttribute('data-start',pn[id]||1);})();</script>
 
 <nav>
   <div class="wrap">
@@ -1216,7 +1217,7 @@
     <div class="nav-links">
       <a href="#home">Home</a>
       <a href="#start">Get started</a>
-      <a href="#bots">Bot catalog</a>
+      <a href="#bots">Bot catalog</a><a href="#charts">Charts (beta)</a>
       <a href="#build">Build a bot</a>
       <a href="#invest">Invest</a>
       <a href="#account-wallet">Wallet</a>
@@ -1252,7 +1253,7 @@
   <div class="nav-pills" id="navPills" aria-label="Site pages">
     <a href="#home">Home</a>
     <a href="#start">Get started</a>
-    <a href="#bots">Bot catalog</a>
+    <a href="#bots">Bot catalog</a><a href="#charts">Charts (beta)</a>
     <a href="#build">Build a bot</a>
     <a href="#invest">Invest</a>
     <a href="#account-wallet">Wallet</a>
@@ -1375,6 +1376,15 @@
 
 <div class="page-banner" data-page="bots" style="--img:url(ai-bots.jpg)"><div class="wrap"><span class="eyebrow">Bot catalog</span><h2>Bots ready to deploy.</h2><p>Pick a ready-made bot, or rent one by the month. Prices are shown in US dollars.</p></div></div>
 <div class="promo" id="promoBots" data-page="bots" hidden><div class="wrap promo-in"><div><strong class="promo-title"></strong> <span class="promo-text"></span></div><a class="btn btn-gold btn-sm promo-btn" href="#request">Claim</a></div></div>
+<section id="charts" data-page="charts"><div style="max-width:1400px;margin:0 auto;padding:24px 16px">
+<h2>Charts (beta)</h2>
+<div id="chMobile" hidden><p><b>Mobile version coming soon.</b> Charts currently need a Windows PC or VPS with MT5 desktop running our Connector.</p></div>
+<div id="chOut"><p>Log in to see your charts.</p><p><a href="#account">Log in or register</a></p></div>
+<div id="chIn" hidden><ol><li>Open MT5 on a demo account and turn on Algo Trading.</li><li>Create your key below and copy it.</li><li>Run the Kingdom Trader Connector (download coming soon) and paste the key, once.</li><li>Tap Open my chart.</li></ol>
+<button type="button" id="chMake">Create my Connector key</button><p id="chKey" style="word-break:break-all"></p><p id="chMsg"></p>
+<button type="button" id="chOpen">Open my chart</button>
+</div>
+</div></section>
 <section id="bots" data-page="bots">
   <div class="wrap">
     <div class="section-head">
@@ -3757,14 +3767,14 @@ import { getFirestore, collection, addDoc, doc, updateDoc, setDoc, deleteDoc, qu
 /* Page router: each menu item opens its own page. Sub-sections have their own links so the back button works. */
 (function(){
   var MAP={home:'home',build:'build',why:'home',start:'start','start-bots':'start','start-invest':'start',request:'start',services:'start',how:'start',process:'start',proof:'start',
-    bots:'bots','bots-mt5':'bots','bots-tv':'bots',invest:'invest','invest-plans':'invest','invest-mine':'invest','invest-statements':'invest',
+    bots:'bots',charts:'charts','bots-mt5':'bots','bots-tv':'bots',invest:'invest','invest-plans':'invest','invest-mine':'invest','invest-statements':'invest',
     account:'account','account-strategy':'account','account-bots':'account','account-invest':'account','account-wallet':'account','account-profile':'account',
     contact:'contact',faq:'contact',legal:'legal',admin:'admin'};
   var PANEL={start:1,request:1,services:1,how:1,process:1,proof:1,'start-bots':2,'start-invest':3};
   var ACC={account:'overview','account-strategy':'strategy','account-bots':'bots','account-invest':'invest','account-wallet':'trans','account-profile':'profile'};
   var SUBT={'bots-mt5':'mt5BotsGrid','bots-tv':'tvBotsGrid','invest-plans':'ivPlans','invest-mine':'ivMine','invest-statements':'ivStmts'};
   var TOP={home:1,build:1,start:1,'start-bots':1,'start-invest':1,bots:1,invest:1,account:1,'account-strategy':1,'account-bots':1,'account-invest':1,'account-wallet':1,'account-profile':1,contact:1,legal:1,admin:1};
-  var TITLES={build:'Build my bot — The Kingdom Trader',home:'The Kingdom Trader — Strategy Automation & Trading Bots',start:'Get started — The Kingdom Trader',bots:'Bot catalog — The Kingdom Trader',invest:'Invest (demo) — The Kingdom Trader',account:'My Account — The Kingdom Trader',contact:'Contact — The Kingdom Trader',legal:'Legal & risk — The Kingdom Trader',admin:'Admin — The Kingdom Trader'};
+  var TITLES={charts:'Charts — The Kingdom Trader',build:'Build my bot — The Kingdom Trader',home:'The Kingdom Trader — Strategy Automation & Trading Bots',start:'Get started — The Kingdom Trader',bots:'Bot catalog — The Kingdom Trader',invest:'Invest (demo) — The Kingdom Trader',account:'My Account — The Kingdom Trader',contact:'Contact — The Kingdom Trader',legal:'Legal & risk — The Kingdom Trader',admin:'Admin — The Kingdom Trader'};
   var TABID={panelTabOverview:'account',panelTabStrategy:'account-strategy',panelTabBots:'account-bots',panelTabInvest:'account-invest',panelTabTrans:'account-wallet',panelTabProfile:'account-profile'};
   var GOTO={strategy:'account-strategy',bots:'account-bots',invest:'account-invest',trans:'account-wallet'};
   var cur=document.body.getAttribute('data-active')||'home', idx=(history.state&&history.state.i)||0;
@@ -4836,6 +4846,34 @@ import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/f
     catch(e){ msg.textContent='Could not save. Please try again.'; }
   });
 })();
+</script>
+<script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+const API = "https://kingdom-trader-charts.thekingdomtrader7.workers.dev";
+const auth = getAuth(getApp()), el = (id) => document.getElementById(id);
+const call = async (path, method) => (await fetch(API + path, { method, headers: { Authorization: "Bearer " + await auth.currentUser.getIdToken() } })).json();
+el("chMobile").hidden = !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+onAuthStateChanged(auth, (u) => {
+  el("chIn").hidden = !u; el("chOut").hidden = !!u;
+  el("chKey").textContent = ""; el("chMsg").textContent = "";
+});
+el("chMake").onclick = async () => {
+  try {
+    const d = await call("/api/key", "POST");
+    el("chKey").textContent = d.key || "";
+    el("chMsg").textContent = d.key ? "Copy it now. It is shown only once and replaces any older key. Keep it private." : d.error;
+  } catch (e) { el("chMsg").textContent = "Could not reach the charts service."; }
+};
+window.ktToken = () => auth.currentUser.getIdToken();
+let frame;
+el("chOpen").onclick = () => {
+  if (frame) return;
+  frame = document.createElement("iframe");
+  frame.src = "charts-app.html"; frame.style.cssText = "width:100%;height:85vh;border:0";
+  el("chIn").appendChild(frame);
+};
+onAuthStateChanged(auth, () => { if (frame) { frame.remove(); frame = null; } });
 </script>
 </body>
 </html>
